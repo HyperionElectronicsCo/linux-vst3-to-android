@@ -13,7 +13,19 @@ A Termux CLI tool that converts **Linux aarch64 VST3 and CLAP** audio plugins in
 * **Automated `dlopen()` Verification:** Verifies `GetPluginFactory` (VST3) or `clap_entry` (CLAP) before finishing.
 
 ## Installation (Termux)
-    git clone https://github.com
+
+### Option 1: Termux APT Repository (Recommended)
+Automatically installs all dependencies via `pkg`:
+
+    mkdir -p $PREFIX/etc/apt/sources.list.d && echo "deb [trusted=yes] https://hyperionelectronicsco.github.io/linux-vst3-to-android ./" > $PREFIX/etc/apt/sources.list.d/hyperion.list && pkg update && pkg install linux-vst3-to-android -y
+
+### Option 2: Direct `.deb` Install
+
+    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.0.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.0.0_aarch64.deb -y
+
+### Option 3: Manual Git Install
+
+    git clone https://github.com/HyperionElectronicsCo/linux-vst3-to-android.git
     cd linux-vst3-to-android
     bash install.sh
 
