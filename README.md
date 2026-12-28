@@ -1,6 +1,6 @@
 # linux-vst3-to-android
 
-![diagram (1)](assets/diagram (1).svg)
+![diagram (1)](assets/diagrams.svg)
 ![diagram](assets/diagram.svg)
 
 A Termux CLI tool that converts **Linux aarch64 VST3 and CLAP** audio plugins into self-contained, Android-compatible (bionic) plugin bundles for Android DAWs and custom hosts (such as the **Hyperion Electronics Honeydew** fork).
