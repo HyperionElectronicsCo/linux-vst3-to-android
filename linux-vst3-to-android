@@ -83,9 +83,29 @@ open(p, "wb").write(d)
 PYEOF
 
 cp "$SHIM_SO" "$BUNDLE_LIB_DIR/"
-for lib in libfreetype.so libfontconfig.so libasound.so libiconv.so* libexpat.so* libpng16.so* libbz2.so* libbrotlidec.so* libbrotlicommon.so*; do
-    cp /data/data/com.termux/files/usr/lib/$lib "$BUNDLE_LIB_DIR/" 2>/dev/null || true
-done
+python3 - "$TARGET_SO" "$BUNDLE_LIB_DIR" << 'DEPEOF'
+import sys, os, shutil, subprocess
+
+target, out_dir = sys.argv[1], sys.argv[2]
+termux_lib = "/data/data/com.termux/files/usr/lib"
+seen = set()
+queue = [target, os.path.join(out_dir, "libglibc_shim.so")]
+
+while queue:
+    curr = queue.pop(0)
+    if curr in seen or not os.path.exists(curr): continue
+    seen.add(curr)
+    out = subprocess.check_output(["readelf", "-d", curr], text=True, stderr=subprocess.DEVNULL)
+    for line in out.splitlines():
+        if "(NEEDED)" in line and "[" in line:
+            libname = line.split("[")[1].split("]")[0]
+            src = os.path.join(termux_lib, libname)
+            if os.path.exists(src):
+                dst = os.path.join(out_dir, libname)
+                if not os.path.exists(dst):
+                    shutil.copy2(src, dst)
+                queue.append(dst)
+DEPEOF
 for so in "$BUNDLE_LIB_DIR"/*.so* "$TARGET_SO"; do
     patchelf --set-rpath '$ORIGIN' "$so" 2>/dev/null || true
 done
