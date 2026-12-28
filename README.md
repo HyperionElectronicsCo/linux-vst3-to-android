@@ -6,7 +6,7 @@
 A Termux CLI tool that converts **Linux aarch64 VST3 and CLAP** audio plugins into self-contained, Android-compatible (bionic) plugin bundles for Android DAWs and custom hosts (such as the **Hyperion Electronics Honeydew** fork).
 
 ## Features
-* **VST3 & CLAP Support:** Converts both `.vst3` bundles and `.clap` binaries compiled for `aarch64-linux`.
+* **Raw `.so`, `.vst3`, & `.clap` Support:** Accepts raw Linux `aarch64` `.so` binaries (auto-detecting `GetPluginFactory` vs. `clap_entry` to wrap them into proper `.vst3` or `.clap` bundles), existing `.vst3` directory bundles, or `.clap` files.
 * **Automatic ELF & Symbol Patching:** Rewrites `glibc` dependencies (`libc.so.6`, `libm.so.6`, `libpthread.so.0`, etc.) to Android `bionic` and strips `GLIBC_2.xx` symbol version tags.
 * **Built-In `libglibc_shim.so`:** Auto-compiles and caches a C compatibility layer for missing `glibc` exports (`__isoc99_sscanf`, `__strtoul_internal`, `bcmp`/`bzero`, fortified `*_chk` functions, `__ctype_*_loc`, safe C-locale wrappers, `pthread_setaffinity_np`, `__getauxval`, and SysV IPC stubs).
 * **Self-Contained `$ORIGIN` Bundling:** Packages `libglibc_shim.so` and Termux dependencies (`freetype`, `fontconfig`, `alsa-lib`, etc.) inside the bundle with `RPATH=$ORIGIN`.
@@ -21,7 +21,7 @@ Automatically installs all dependencies via `pkg`:
 
 ### Option 2: Direct `.deb` Install
 
-    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.0.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.0.0_aarch64.deb -y
+    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.1.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.1.0_aarch64.deb -y
 
 ### Option 3: Manual Git Install
 
@@ -30,7 +30,10 @@ Automatically installs all dependencies via `pkg`:
     bash install.sh
 
 ## Usage
-    # Default output: /storage/emulated/0/Download/AndroidPlugins
+    # Convert a raw Linux aarch64 .so (auto-wraps into .vst3 or .clap bundle)
+    linux-vst3-to-android /storage/emulated/0/Download/Polymorph.so /storage/emulated/0/Download/AndroidPlugins
+
+    # Or convert an existing .vst3 bundle (default output: /storage/emulated/0/Download/AndroidPlugins)
     linux-vst3-to-android /storage/emulated/0/Download/Polymorph.vst3
 
     # Custom output directory
