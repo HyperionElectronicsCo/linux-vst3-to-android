@@ -83,7 +83,7 @@ open(p, "wb").write(d)
 PYEOF
 
 cp "$SHIM_SO" "$BUNDLE_LIB_DIR/"
-for lib in libfreetype.so libfontconfig.so libasound.so libexpat.so* libpng16.so* libbz2.so* libbrotlidec.so* libbrotlicommon.so*; do
+for lib in libfreetype.so libfontconfig.so libasound.so libiconv.so* libexpat.so* libpng16.so* libbz2.so* libbrotlidec.so* libbrotlicommon.so*; do
     cp /data/data/com.termux/files/usr/lib/$lib "$BUNDLE_LIB_DIR/" 2>/dev/null || true
 done
 for so in "$BUNDLE_LIB_DIR"/*.so* "$TARGET_SO"; do
