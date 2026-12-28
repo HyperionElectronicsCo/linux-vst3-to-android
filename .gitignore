@@ -1,3 +1,4 @@
 *.deb
 deb_build/
 __pycache__/
+!docs/pool/**/*.deb
