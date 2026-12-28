@@ -1,0 +1,30 @@
+# linux-vst3-to-android
+
+A Termux CLI tool that converts **Linux aarch64 VST3 and CLAP** audio plugins into self-contained, Android-compatible (bionic) plugin bundles for Android DAWs and custom hosts (such as the **Hyperion Electronics Honeydew** fork).
+
+## Features
+* **VST3 & CLAP Support:** Converts both `.vst3` bundles and `.clap` binaries compiled for `aarch64-linux`.
+* **Automatic ELF & Symbol Patching:** Rewrites `glibc` dependencies (`libc.so.6`, `libm.so.6`, `libpthread.so.0`, etc.) to Android `bionic` and strips `GLIBC_2.xx` symbol version tags.
+* **Built-In `libglibc_shim.so`:** Auto-compiles and caches a C compatibility layer for missing `glibc` exports (`__isoc99_sscanf`, `__strtoul_internal`, `bcmp`/`bzero`, fortified `*_chk` functions, `__ctype_*_loc`, safe C-locale wrappers, `pthread_setaffinity_np`, `__getauxval`, and SysV IPC stubs).
+* **Self-Contained `$ORIGIN` Bundling:** Packages `libglibc_shim.so` and Termux dependencies (`freetype`, `fontconfig`, `alsa-lib`, etc.) inside the bundle with `RPATH=$ORIGIN`.
+* **Automated `dlopen()` Verification:** Verifies `GetPluginFactory` (VST3) or `clap_entry` (CLAP) before finishing.
+
+## Installation (Termux)
+    git clone https://github.com
+    cd linux-vst3-to-android
+    bash install.sh
+
+## Usage
+    # Default output: /storage/emulated/0/Download/AndroidPlugins
+    linux-vst3-to-android /storage/emulated/0/Download/Polymorph.vst3
+
+    # Custom output directory
+    linux-vst3-to-android /storage/emulated/0/Download/MySynth.clap /storage/emulated/0/Download/Converted
+
+## Output Structure
+* **VST3:** `AndroidPlugins/PluginName.vst3/Contents/aarch64-linux/` containing `PluginName.so`, `libglibc_shim.so`, and bundled runtime `.so` libraries (`RPATH=$ORIGIN`).
+* **CLAP:** `AndroidPlugins/PluginName_android/` containing `PluginName.clap`, `libglibc_shim.so`, and bundled runtime `.so` libraries (`RPATH=$ORIGIN`).
+
+## Android Host Integration Notes
+* **Internal Storage (`noexec`):** Android blocks `dlopen()` on `/storage/emulated/0`. Hosts must copy converted bundles into `context.filesDir` before calling `dlopen()`.
+* **DSP vs. GUI:** Audio processing runs natively on Android; X11 plugin GUIs require an X11 bridge (e.g., Termux:X11) or headless host parameter controls.
