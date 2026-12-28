@@ -2,7 +2,7 @@
 set -e
 
 if [ -z "$1" ]; then
-    echo "Usage: linux-vst3-to-android <input.vst3 | input.clap> [output_dir]"
+    echo "Usage: linux-vst3-to-android <input.so | input.vst3 | input.clap> [output_dir]"
     exit 1
 fi
 
@@ -14,7 +14,7 @@ SHIM_SO="$CACHE_DIR/libglibc_shim.so"
 
 [ ! -e "$INPUT_PATH" ] && echo "ERROR: Input not found: $INPUT_PATH" && exit 1
 
-for cmd in clang patchelf readelf python3; do
+for cmd in clang patchelf readelf nm python3; do
     if ! command -v "$cmd" &>/dev/null; then
         pkg update -y && pkg install clang patchelf binutils python freetype fontconfig alsa-lib -y
         break
@@ -23,26 +23,42 @@ done
 
 mkdir -p "$CACHE_DIR"
 if [ ! -f "$SHIM_SO" ]; then
-    if [ -f "$HOME/glibc_shim/libglibc_shim.so" ]; then
-        cp "$HOME/glibc_shim/libglibc_shim.so" "$SHIM_SO"
-    else
-        clang -shared -fPIC "/data/data/com.termux/files/usr/share/linux-vst3-to-android/glibc_shim.c" -o "$SHIM_SO" -ldl -llog -lm -liconv
-    fi
+    clang -shared -fPIC "/data/data/com.termux/files/usr/share/linux-vst3-to-android/glibc_shim.c" -o "$SHIM_SO" -ldl -llog -lm -liconv
 fi
+
 WORK_DIR="$CACHE_DIR/work"
 rm -rf "$WORK_DIR" && mkdir -p "$WORK_DIR"
-cp -r "$INPUT_PATH" "$WORK_DIR/"
 
 if [[ "$PLUGIN_NAME" == *.vst3 ]]; then
+    cp -r "$INPUT_PATH" "$WORK_DIR/"
     TARGET_SO=$(find "$WORK_DIR/$PLUGIN_NAME" -type f -name "*.so" | head -n 1)
     BUNDLE_LIB_DIR="$(dirname "$TARGET_SO")"
 elif [[ "$PLUGIN_NAME" == *.clap ]]; then
     mkdir -p "$WORK_DIR/${PLUGIN_NAME%.clap}_android"
-    mv "$WORK_DIR/$PLUGIN_NAME" "$WORK_DIR/${PLUGIN_NAME%.clap}_android/"
+    cp "$INPUT_PATH" "$WORK_DIR/${PLUGIN_NAME%.clap}_android/"
     TARGET_SO="$WORK_DIR/${PLUGIN_NAME%.clap}_android/$PLUGIN_NAME"
     BUNDLE_LIB_DIR="$WORK_DIR/${PLUGIN_NAME%.clap}_android"
+elif [[ "$PLUGIN_NAME" == *.so ]]; then
+    BASE_NAME="${PLUGIN_NAME%.so}"
+    SYMS=$(nm -D --defined-only "$INPUT_PATH" 2>/dev/null || true)
+    if echo "$SYMS" | grep -q "GetPluginFactory"; then
+        echo "Detected VST3 binary -> wrapping into ${BASE_NAME}.vst3 bundle..."
+        BUNDLE_LIB_DIR="$WORK_DIR/${BASE_NAME}.vst3/Contents/aarch64-linux"
+        mkdir -p "$BUNDLE_LIB_DIR"
+        cp "$INPUT_PATH" "$BUNDLE_LIB_DIR/$PLUGIN_NAME"
+        TARGET_SO="$BUNDLE_LIB_DIR/$PLUGIN_NAME"
+    elif echo "$SYMS" | grep -q "clap_entry"; then
+        echo "Detected CLAP binary -> wrapping into ${BASE_NAME}_android/${BASE_NAME}.clap..."
+        BUNDLE_LIB_DIR="$WORK_DIR/${BASE_NAME}_android"
+        mkdir -p "$BUNDLE_LIB_DIR"
+        cp "$INPUT_PATH" "$BUNDLE_LIB_DIR/${BASE_NAME}.clap"
+        TARGET_SO="$BUNDLE_LIB_DIR/${BASE_NAME}.clap"
+    else
+        echo "ERROR: Could not detect GetPluginFactory (VST3) or clap_entry (CLAP) in $PLUGIN_NAME"
+        exit 1
+    fi
 else
-    echo "ERROR: Expected .vst3 or .clap" && exit 1
+    echo "ERROR: Expected .so, .vst3, or .clap" && exit 1
 fi
 
 for lib in libc.so.6:libc.so libm.so.6:libm.so libdl.so.2:libdl.so libpthread.so.0:libc.so librt.so.1:libc.so libfreetype.so.6:libfreetype.so libfontconfig.so.1:libfontconfig.so libasound.so.2:libasound.so; do

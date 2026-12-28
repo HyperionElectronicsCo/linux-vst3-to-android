@@ -17,3 +17,22 @@ Description: Convert Linux aarch64 VST3 and CLAP plugins for Android
  to run natively on Android Bionic using a built-in glibc compatibility shim
  and self-contained $ORIGIN library bundling.
 
+Package: linux-vst3-to-android
+Architecture: aarch64
+Version: 1.1.0
+Priority: optional
+Section: sound
+Maintainer: Hyperion Electronics <noreply@github.com>
+Depends: clang, patchelf, binutils, python, freetype, fontconfig, alsa-lib, libiconv
+Filename: pool/main/linux-vst3-to-android_1.1.0_aarch64.deb
+Size: 5204
+MD5sum: fa23d0cafccdf4e206510e9e2dc608b4
+SHA1: 916233167d20f7eed3fb794d5af31e1aae375785
+SHA256: 7aa8e9dca096151b5570dd04ee9cf59d155bb5843f928c74e6f2e61e6d6f2a7a
+SHA512: e308552c3f775f113bfa4f14179ff04fd8931e6d6423307d5edfcf669e7fdac3387548dcfce9eb1b5064c742924d88bc8695e29375f633e8ceca9b074ac66ae1
+Homepage: https://github.com
+Description: Convert Linux aarch64 VST3 and CLAP plugins for Android
+ A Termux CLI tool that patches Linux aarch64 VST3 and CLAP audio plugins
+ to run natively on Android Bionic using a built-in glibc compatibility shim
+ and self-contained $ORIGIN library bundling.
+
