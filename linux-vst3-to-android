@@ -26,7 +26,7 @@ if [ ! -f "$SHIM_SO" ]; then
     if [ -f "$HOME/glibc_shim/libglibc_shim.so" ]; then
         cp "$HOME/glibc_shim/libglibc_shim.so" "$SHIM_SO"
     else
-        clang -shared -fPIC "$CACHE_DIR/glibc_shim.c" -o "$SHIM_SO" -ldl -llog -lm -liconv
+        clang -shared -fPIC "/data/data/com.termux/files/usr/share/linux-vst3-to-android/glibc_shim.c" -o "$SHIM_SO" -ldl -llog -lm -liconv
     fi
 fi
 WORK_DIR="$CACHE_DIR/work"

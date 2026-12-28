@@ -1,0 +1,17 @@
+Date: Mon, 28 Dec 2026 19:16:03 +0000
+MD5Sum:
+ bd73ae1bd629e441a15456b5e926fe69              906 Packages
+ bf408a818c6e1f48c2825cf017fd411f              629 Packages.gz
+ 2af5f28db50b19987f9b5a4d9107e2a7               38 Release
+SHA1:
+ c3dc3e1d4ea59a7acd14c477000a130822c64a1b              906 Packages
+ 4f4f1e0378d5997197fa5b918f48feb971a05a8a              629 Packages.gz
+ 7ab4bd41e69521f997d4fe4d554981e24720bc7a               38 Release
+SHA256:
+ dc157c06e0e55befbafc348040cfd7ccd312c2bccc4509a18386fc2bf66e7e1a              906 Packages
+ 246998706e2fd3d112cdecba87f8260c371c507ce508f02f0cbc5637fb0108f9              629 Packages.gz
+ 5239d310772cb7bd83dc7556dbc589b8a128763e41a5e4de012f399caa356d91               38 Release
+SHA512:
+ 7efc784dbee2ffb9946765a75c1fc97d03a2a8c65b452d2b69645ea88e123652b82dc03de5cec8372f56751467fc983c5d5f8d68f592161d2fd5654f202c1f2a              906 Packages
+ 3aa32535bb2ab63802ebaed6f8ffdc939d61b55b0b41c897ffd5d9591e75bcae4e36a677328d0315861d779e594460461d5a96f0507fb115664f34eb59cadc61              629 Packages.gz
+ df290333c7bda8c8bde1108aff18c277fe49a3f870ed03e7cd938a55225f5eca666a99007a523a8ff573a81f1ae435401cc2ef972398a7f8c6af1a5d60d3776e               38 Release
