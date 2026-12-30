@@ -21,6 +21,8 @@
 #include <locale.h>
 #include <langinfo.h>
 #include <math.h>
+#include <signal.h>
+#include <time.h>
 #include <iconv.h>
 
 #undef bcmp
@@ -90,7 +92,6 @@ float __strtof_internal(const char *nptr, char **endptr, int group) { return str
 int __register_atfork(void (*prepare)(void), void (*parent)(void), void (*child)(void), void *dso_handle) {
     return pthread_atfork(prepare, parent, child);
 }
-int __cxa_thread_atexit_impl(void (*func)(void *), void *obj, void *dso_symbol) { return 0; }
 const char *gnu_get_libc_version(void) { return "2.34"; }
 int backtrace(void **buffer, int size) { return 0; }
 char **backtrace_symbols(void *const *buffer, int size) { return NULL; }
@@ -102,7 +103,11 @@ int __fxstat(int ver, int fildes, struct stat *stat_buf) { return fstat(fildes, 
 int __xstat64(int ver, const char *path, struct stat *stat_buf) { return stat(path, stat_buf); }
 int __lxstat64(int ver, const char *path, struct stat *stat_buf) { return lstat(path, stat_buf); }
 int __fxstat64(int ver, int fildes, struct stat *stat_buf) { return fstat(fildes, stat_buf); }
-int pthread_cancel(pthread_t thread) { return 0; }
+/* Bionic has no thread cancellation. Report the failure instead of claiming success. */
+int pthread_cancel(pthread_t thread) {
+    fprintf(stderr, "glibc_shim: pthread_cancel is not supported on Android\n");
+    return ENOSYS;
+}
 int pthread_setcancelstate(int state, int *oldstate) { if (oldstate) *oldstate = 0; return 0; }
 int pthread_setcanceltype(int type, int *oldtype) { if (oldtype) *oldtype = 0; return 0; }
 int pthread_setaffinity_np(pthread_t thread, size_t cpusetsize, const void *cpuset) { return 0; }
@@ -200,3 +205,64 @@ int __iswctype_l(wint_t wc, wctype_t desc, locale_t l) { return iswctype(wc, des
 wctype_t __wctype_l(const char *property, locale_t l) { return wctype(property); }
 wint_t __towlower_l(wint_t wc, locale_t l) { return towlower(wc); }
 wint_t __towupper_l(wint_t wc, locale_t l) { return towupper(wc); }
+
+// --- 6. ABI translation: sysconf and sigaction ---
+// The converter renames these imports in the PLUGIN ONLY (sysconf -> glibc_sysconf,
+// sigaction -> glibc_sigaction), so Android libraries keep calling the real ones.
+
+long glibc_sysconf(int name) {
+    switch (name) { /* case labels are glibc's numbers */
+        case 0:   return sysconf(_SC_ARG_MAX);
+        case 1:   return sysconf(_SC_CHILD_MAX);
+        case 2:   return sysconf(_SC_CLK_TCK);
+        case 3:   return sysconf(_SC_NGROUPS_MAX);
+        case 4:   return sysconf(_SC_OPEN_MAX);
+        case 30:  return sysconf(_SC_PAGESIZE);
+        case 43:  return sysconf(_SC_LINE_MAX);
+        case 60:  return sysconf(_SC_IOV_MAX);
+        case 69:  return sysconf(_SC_GETGR_R_SIZE_MAX);
+        case 70:  return sysconf(_SC_GETPW_R_SIZE_MAX);
+        case 71:  return sysconf(_SC_LOGIN_NAME_MAX);
+        case 75:  return sysconf(_SC_THREAD_STACK_MIN);
+        case 83:  return sysconf(_SC_NPROCESSORS_CONF);
+        case 84:  return sysconf(_SC_NPROCESSORS_ONLN);
+        case 85:  return sysconf(_SC_PHYS_PAGES);
+        case 86:  return sysconf(_SC_AVPHYS_PAGES);
+        case 149: return sysconf(_SC_MONOTONIC_CLOCK);
+        case 180: return sysconf(_SC_HOST_NAME_MAX);
+        default:
+            fprintf(stderr, "glibc_shim: unmapped sysconf(%d)\n", name);
+            errno = EINVAL;
+            return -1;
+    }
+}
+
+/* glibc aarch64 layout of struct sigaction (sigset_t is 128 bytes there) */
+struct glibc_sigaction_t {
+    void *handler;
+    unsigned long mask[16];
+    int flags;
+    void (*restorer)(void);
+};
+
+int glibc_sigaction(int signum, const struct glibc_sigaction_t *act,
+                    struct glibc_sigaction_t *oldact) {
+    struct sigaction in, out;
+    memset(&in, 0, sizeof(in));
+    memset(&out, 0, sizeof(out));
+    if (act) {
+        in.sa_flags = act->flags;
+        /* handler and siginfo handler share one slot */
+        memcpy(&in.sa_handler, &act->handler, sizeof(void *));
+        /* signals 1..64 live in the first word of glibc's set */
+        memcpy(&in.sa_mask, &act->mask[0], sizeof(in.sa_mask));
+    }
+    int r = sigaction(signum, act ? &in : NULL, oldact ? &out : NULL);
+    if (r == 0 && oldact) {
+        memset(oldact, 0, sizeof(*oldact));
+        oldact->flags = out.sa_flags;
+        memcpy(&oldact->handler, &out.sa_handler, sizeof(void *));
+        memcpy(&oldact->mask[0], &out.sa_mask, sizeof(out.sa_mask));
+    }
+    return r;
+}

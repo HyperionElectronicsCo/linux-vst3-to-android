@@ -8,9 +8,9 @@ A Termux CLI tool that converts **Linux aarch64 VST3 and CLAP** audio plugins in
 ## Features
 * **Raw `.so`, `.vst3`, & `.clap` Support:** Accepts raw Linux `aarch64` `.so` binaries (auto-detecting `GetPluginFactory` vs. `clap_entry` to wrap them into proper `.vst3` or `.clap` bundles), existing `.vst3` directory bundles, or `.clap` files.
 * **Automatic ELF & Symbol Patching:** Rewrites `glibc` dependencies (`libc.so.6`, `libm.so.6`, `libpthread.so.0`, etc.) to Android `bionic` and strips `GLIBC_2.xx` symbol version tags.
-* **Built-In `libglibc_shim.so`:** Auto-compiles and caches a C compatibility layer for missing `glibc` exports (`__isoc99_sscanf`, `__strtoul_internal`, `bcmp`/`bzero`, fortified `*_chk` functions, `__ctype_*_loc`, safe C-locale wrappers, `pthread_setaffinity_np`, `__getauxval`, and SysV IPC stubs).
+* **Built-In `libglibc_shim.so`:** A C compatibility layer for missing `glibc` exports, with `sysconf` and `sigaction` translation for the plugin. Thread cancellation is not supported (`pthread_cancel` returns `ENOSYS`).
 * **Self-Contained `$ORIGIN` Bundling:** Packages `libglibc_shim.so` and Termux dependencies (`freetype`, `fontconfig`, `alsa-lib`, etc.) inside the bundle with `RPATH=$ORIGIN`.
-* **Automated `dlopen()` Verification:** Verifies `GetPluginFactory` (VST3) or `clap_entry` (CLAP) before finishing.
+* **Checks:** Runs a load test in Termux and warns about dependencies that are neither bundled nor part of Android. Neither check guarantees that a plugin works inside a host app.
 
 ## Installation (Termux)
 
@@ -21,7 +21,7 @@ Automatically installs all dependencies via `pkg`:
 
 ### Option 2: Direct `.deb` Install
 
-    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.1.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.1.0_aarch64.deb -y
+    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.2.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.2.0_aarch64.deb -y
 
 ### Option 3: Manual Git Install
 
@@ -46,3 +46,9 @@ Automatically installs all dependencies via `pkg`:
 ## Android Host Integration Notes
 * **Internal Storage (`noexec`):** Android blocks `dlopen()` on `/storage/emulated/0`. Hosts must copy converted bundles into `context.filesDir` before calling `dlopen()`.
 * **DSP vs. GUI:** Audio processing runs natively on Android; X11 plugin GUIs require an X11 bridge (e.g., Termux:X11) or headless host parameter controls.
+
+## Publishing (maintainer)
+Bump `VERSION`, then run `bash publish.sh`. To sign the APT repository, set `GPG_KEY=<key id>` first. Users of a signed repo can drop `[trusted=yes]`:
+
+    mkdir -p $PREFIX/etc/apt/keyrings && curl -fsSL https://hyperionelectronicsco.github.io/linux-vst3-to-android/key.asc -o $PREFIX/etc/apt/keyrings/hyperion.asc
+    echo "deb [signed-by=$PREFIX/etc/apt/keyrings/hyperion.asc] https://hyperionelectronicsco.github.io/linux-vst3-to-android ./" > $PREFIX/etc/apt/sources.list.d/hyperion.list

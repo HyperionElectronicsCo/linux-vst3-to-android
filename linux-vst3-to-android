@@ -9,29 +9,47 @@ fi
 INPUT_PATH="$(realpath "$1")"
 OUT_BASE="${2:-/storage/emulated/0/Download/AndroidPlugins}"
 PLUGIN_NAME="$(basename "$INPUT_PATH")"
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 CACHE_DIR="$HOME/.local/share/linux-vst3-to-android"
-SHIM_SO="$CACHE_DIR/libglibc_shim.so"
+SHIM_SRC="$PREFIX/share/linux-vst3-to-android/glibc_shim.c"
 
 [ ! -e "$INPUT_PATH" ] && echo "ERROR: Input not found: $INPUT_PATH" && exit 1
 
+need_install=0
 for cmd in clang patchelf readelf nm python3; do
-    if ! command -v "$cmd" &>/dev/null; then
-        pkg update -y && pkg install clang patchelf binutils python freetype fontconfig alsa-lib -y
-        break
-    fi
+    command -v "$cmd" &>/dev/null || need_install=1
 done
-
-mkdir -p "$CACHE_DIR"
-if [ ! -f "$SHIM_SO" ]; then
-    clang -shared -fPIC "/data/data/com.termux/files/usr/share/linux-vst3-to-android/glibc_shim.c" -o "$SHIM_SO" -ldl -llog -lm -liconv
+[ -e "$PREFIX/lib/libiconv.so" ] || need_install=1
+if [ "$need_install" = 1 ]; then
+    pkg update -y && pkg install -y clang patchelf binutils python freetype fontconfig alsa-lib libiconv
+fi
+if ! patchelf --help 2>&1 | grep -q -- '--rename-dynamic-symbols'; then
+    echo "ERROR: patchelf 0.18 or newer is required (pkg upgrade patchelf)"
+    exit 1
 fi
 
+mkdir -p "$CACHE_DIR"
 WORK_DIR="$CACHE_DIR/work"
 rm -rf "$WORK_DIR" && mkdir -p "$WORK_DIR"
 
+# Always compile the shim, so an upgraded package never uses a stale one.
+SHIM_SO="$CACHE_DIR/libglibc_shim.so"
+clang -shared -fPIC -O2 -Wl,-soname,libglibc_shim.so "$SHIM_SRC" -o "$SHIM_SO" -ldl -llog -lm -liconv
+
 if [[ "$PLUGIN_NAME" == *.vst3 ]]; then
     cp -r "$INPUT_PATH" "$WORK_DIR/"
-    TARGET_SO=$(find "$WORK_DIR/$PLUGIN_NAME" -type f -name "*.so" | head -n 1)
+    TARGET_SO=""
+    while IFS= read -r so; do
+        if nm -D --defined-only "$so" 2>/dev/null | grep -qw GetPluginFactory &&
+           readelf -h "$so" | grep -q AArch64; then
+            TARGET_SO="$so"
+            break
+        fi
+    done < <(find "$WORK_DIR/$PLUGIN_NAME" -type f -name "*.so" | sort)
+    if [ -z "$TARGET_SO" ]; then
+        echo "ERROR: No aarch64 .so exporting GetPluginFactory in $PLUGIN_NAME"
+        exit 1
+    fi
     BUNDLE_LIB_DIR="$(dirname "$TARGET_SO")"
 elif [[ "$PLUGIN_NAME" == *.clap ]]; then
     mkdir -p "$WORK_DIR/${PLUGIN_NAME%.clap}_android"
@@ -61,6 +79,15 @@ else
     echo "ERROR: Expected .so, .vst3, or .clap" && exit 1
 fi
 
+if ! readelf -h "$TARGET_SO" | grep -q AArch64; then
+    echo "ERROR: Not an aarch64 binary. x86_64 plugins cannot be converted."
+    exit 1
+fi
+
+# Route the plugin's ABI-sensitive imports through the shim's translators.
+printf 'sysconf glibc_sysconf\nsigaction glibc_sigaction\n' > "$CACHE_DIR/rename.map"
+patchelf --rename-dynamic-symbols "$CACHE_DIR/rename.map" "$TARGET_SO"
+
 for lib in libc.so.6:libc.so libm.so.6:libm.so libdl.so.2:libdl.so libpthread.so.0:libc.so librt.so.1:libc.so libfreetype.so.6:libfreetype.so libfontconfig.so.1:libfontconfig.so libasound.so.2:libasound.so; do
     patchelf --replace-needed "${lib%%:*}" "${lib##*:}" "$TARGET_SO" 2>/dev/null || true
 done
@@ -87,7 +114,7 @@ python3 - "$TARGET_SO" "$BUNDLE_LIB_DIR" << 'DEPEOF'
 import sys, os, shutil, subprocess
 
 target, out_dir = sys.argv[1], sys.argv[2]
-termux_lib = "/data/data/com.termux/files/usr/lib"
+termux_lib = os.path.join(os.environ.get("PREFIX", "/data/data/com.termux/files/usr"), "lib")
 seen = set()
 queue = [target, os.path.join(out_dir, "libglibc_shim.so")]
 
@@ -110,9 +137,27 @@ for so in "$BUNDLE_LIB_DIR"/*.so* "$TARGET_SO"; do
     patchelf --set-rpath '$ORIGIN' "$so" 2>/dev/null || true
 done
 
-python3 -c "import ctypes, sys; l=ctypes.CDLL(sys.argv[1]); print('OK:', getattr(l,'GetPluginFactory',None) or getattr(l,'clap_entry',None))" "$TARGET_SO"
+# Static check: every dependency must be in the bundle or part of Android.
+# (A load test alone can pass by picking up Termux libraries the host app cannot see.)
+MISSING=""
+SYSTEM_LIBS=" libc.so libm.so libdl.so liblog.so libandroid.so libz.so libEGL.so libGLESv1_CM.so libGLESv2.so libGLESv3.so libOpenSLES.so libaaudio.so libjnigraphics.so libmediandk.so libvulkan.so "
+for so in "$BUNDLE_LIB_DIR"/*.so* "$TARGET_SO"; do
+    for dep in $(readelf -d "$so" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'); do
+        [ -e "$BUNDLE_LIB_DIR/$dep" ] && continue
+        [[ "$SYSTEM_LIBS" == *" $dep "* ]] && continue
+        [[ " $MISSING " == *" $dep "* ]] || MISSING="$MISSING $dep"
+    done
+done
+
+if [ -n "$MISSING" ]; then
+    echo "WARNING: not bundled and not part of Android:$MISSING"
+    echo "WARNING: the plugin will probably fail to load inside a host app."
+fi
+
+python3 -c "import ctypes, sys; l=ctypes.CDLL(sys.argv[1]); print('Termux load test OK:', getattr(l,'GetPluginFactory',None) or getattr(l,'clap_entry',None))" "$TARGET_SO"
 
 mkdir -p "$OUT_BASE"
 FINAL_ITEM="$(ls -1 "$WORK_DIR" | head -n 1)"
 rm -rf "$OUT_BASE/$FINAL_ITEM" && cp -r "$WORK_DIR/$FINAL_ITEM" "$OUT_BASE/" && rm -rf "$WORK_DIR"
 echo "Done! Saved to: $OUT_BASE/$FINAL_ITEM"
+[ -z "$MISSING" ] || echo "Converted with warnings (see above)."
