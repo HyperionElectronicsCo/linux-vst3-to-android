@@ -21,7 +21,7 @@ Automatically installs all dependencies via `pkg`:
 
 ### Option 2: Direct `.deb` Install
 
-    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.2.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.2.0_aarch64.deb -y
+    curl -LO https://github.com/HyperionElectronicsCo/linux-vst3-to-android/raw/main/docs/pool/main/linux-vst3-to-android_1.3.0_aarch64.deb && pkg install ./linux-vst3-to-android_1.3.0_aarch64.deb -y
 
 ### Option 3: Manual Git Install
 
@@ -40,8 +40,9 @@ Automatically installs all dependencies via `pkg`:
     linux-vst3-to-android /storage/emulated/0/Download/MySynth.clap /storage/emulated/0/Download/Converted
 
 ## Output Structure
-* **VST3:** `AndroidPlugins/PluginName.vst3/Contents/aarch64-linux/` containing `PluginName.so`, `libglibc_shim.so`, and bundled runtime `.so` libraries (`RPATH=$ORIGIN`).
-* **CLAP:** `AndroidPlugins/PluginName_android/` containing `PluginName.clap`, `libglibc_shim.so`, and bundled runtime `.so` libraries (`RPATH=$ORIGIN`).
+* **Default (Honeydew), VST3:** `PluginName.vst3/Contents/aarch64-android/PluginName.so`, a single file that carries its libraries and unpacks them next to itself when loaded.
+* **Default (Honeydew), CLAP:** `PluginName_android/PluginName.clap`, also a single file.
+* **`--bundle`:** the plugin, shim and libraries as separate files (VST3 in `Contents/aarch64-linux/`), for hosts that copy the whole folder.
 
 ## Android Host Integration Notes
 * **Internal Storage (`noexec`):** Android blocks `dlopen()` on `/storage/emulated/0`. Hosts must copy converted bundles into `context.filesDir` before calling `dlopen()`.

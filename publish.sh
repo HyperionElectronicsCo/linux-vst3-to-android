@@ -19,11 +19,11 @@ gh auth setup-git
 rm -rf "$CLONE"
 gh repo clone "$SLUG" "$CLONE"
 cd "$CLONE"
-git checkout "$BRANCH"
+BRANCH="$(git branch --show-current)"
 git config user.name >/dev/null || git config user.name "Hyperion Electronics"
 git config user.email >/dev/null || git config user.email "noreply@github.com"
 
-for f in README.md VERSION glibc_shim.c linux-vst3-to-android install.sh build_deb_repo.sh publish.sh; do
+for f in README.md VERSION glibc_shim.c pack_single.py linux-vst3-to-android install.sh build_deb_repo.sh publish.sh; do
     cp "$SRC/$f" .
 done
 

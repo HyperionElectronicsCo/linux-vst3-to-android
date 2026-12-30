@@ -1,8 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -e
 
+# Default output is for Honeydew (single file, aarch64-android). --bundle keeps the folder layout.
+MODE=honeydew
+if [ "$1" = "--bundle" ]; then MODE=bundle; shift; fi
+
 if [ -z "$1" ]; then
-    echo "Usage: linux-vst3-to-android <input.so | input.vst3 | input.clap> [output_dir]"
+    echo "Usage: linux-vst3-to-android [--bundle] <input.so | input.vst3 | input.clap> [output_dir]"
     exit 1
 fi
 
@@ -158,6 +162,23 @@ python3 -c "import ctypes, sys; l=ctypes.CDLL(sys.argv[1]); print('Termux load t
 
 mkdir -p "$OUT_BASE"
 FINAL_ITEM="$(ls -1 "$WORK_DIR" | head -n 1)"
+if [ "$MODE" = honeydew ]; then
+    PACK="$PREFIX/share/linux-vst3-to-android/pack_single.py"
+    OUT_DIR="$CACHE_DIR/honeydew/$FINAL_ITEM"
+    rm -rf "$CACHE_DIR/honeydew" && mkdir -p "$OUT_DIR"
+    if [[ "$FINAL_ITEM" == *.vst3 ]]; then
+        # Honeydew looks for Contents/aarch64-android/<bundle name>.so
+        MODULE_DIR="$OUT_DIR/Contents/aarch64-android"
+        mkdir -p "$MODULE_DIR"
+        [ -d "$WORK_DIR/$FINAL_ITEM/Contents/Resources" ] &&
+            cp -r "$WORK_DIR/$FINAL_ITEM/Contents/Resources" "$OUT_DIR/Contents/"
+        python3 "$PACK" vst3 "$BUNDLE_LIB_DIR" "$TARGET_SO" "$MODULE_DIR/${FINAL_ITEM%.vst3}.so"
+    else
+        python3 "$PACK" clap "$BUNDLE_LIB_DIR" "$TARGET_SO" "$OUT_DIR/$(basename "$TARGET_SO")"
+    fi
+    rm -rf "$WORK_DIR"
+    WORK_DIR="$CACHE_DIR/honeydew"
+fi
 rm -rf "$OUT_BASE/$FINAL_ITEM" && cp -r "$WORK_DIR/$FINAL_ITEM" "$OUT_BASE/" && rm -rf "$WORK_DIR"
 echo "Done! Saved to: $OUT_BASE/$FINAL_ITEM"
 [ -z "$MISSING" ] || echo "Converted with warnings (see above)."

@@ -14,9 +14,9 @@ USR="$ROOT/data/data/com.termux/files/usr"
 
 mkdir -p "$ROOT/DEBIAN" "$USR/bin" "$USR/share/$PKG_NAME" docs/pool/main
 cp linux-vst3-to-android "$USR/bin/"
-cp glibc_shim.c "$USR/share/$PKG_NAME/"
+cp glibc_shim.c pack_single.py "$USR/share/$PKG_NAME/"
 chmod 0755 "$ROOT/DEBIAN" "$USR/bin/$PKG_NAME"
-chmod 0644 "$USR/share/$PKG_NAME/glibc_shim.c"
+chmod 0644 "$USR/share/$PKG_NAME/glibc_shim.c" "$USR/share/$PKG_NAME/pack_single.py"
 
 cat > "$ROOT/DEBIAN/control" << CEOF
 Package: $PKG_NAME
